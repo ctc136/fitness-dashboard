@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { format } from 'date-fns';
+import { isDemo, DEMO_GAME_PLAN } from '../demo';
 
 // ─── Markdown parser ──────────────────────────────────────────────────────────
 // Expects sections like:
@@ -138,6 +139,23 @@ export default function GamePlan({ workouts, muscleVolume, neglectedMuscles, wee
     setErrorMsg('');
 
     const context = buildContext();
+
+    // Demo mode: "stream" a canned plan instead of calling Claude
+    if (isDemo()) {
+      setStatus('streaming');
+      let accumulated = '';
+      const words = DEMO_GAME_PLAN.split(/(?<=\s)/);
+      for (let i = 0; i < words.length; i += 6) {
+        accumulated += words.slice(i, i + 6).join('');
+        setStreamText(accumulated);
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      setDays(parsePlan(DEMO_GAME_PLAN));
+      setStreamText('');
+      setGeneratedAt(new Date());
+      setStatus('done');
+      return;
+    }
 
     try {
       const res = await fetch('/api/game-plan', {

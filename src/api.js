@@ -1,3 +1,5 @@
+import { isDemo, demoHevyResponse } from './demo';
+
 function getToken() {
   return localStorage.getItem('auth_token') || '';
 }
@@ -9,6 +11,9 @@ async function get(path) {
   const endpoint = pathname.replace(/^\//, ''); // e.g. "workouts"
   const params = new URLSearchParams(search || '');
   params.set('endpoint', endpoint);
+
+  // Demo mode: made-up data, no network call
+  if (isDemo()) return demoHevyResponse(endpoint);
 
   const res = await fetch(`/api/hevy?${params.toString()}`, {
     headers: { 'x-auth-token': getToken() },

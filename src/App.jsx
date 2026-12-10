@@ -21,11 +21,13 @@ import CoreTracker from './components/CoreTracker';
 import GamePlan from './components/GamePlan';
 import Login from './components/Login';
 import StravaSection from './components/StravaSection';
+import { isDemo, demoStravaData } from './demo';
 
 const DAYS = 90;
+const DEMO = isDemo();
 
 export default function App() {
-  const [token, setToken] = useState(() => localStorage.getItem('auth_token'));
+  const [token, setToken] = useState(() => (DEMO ? 'demo' : localStorage.getItem('auth_token')));
   const [state, setState] = useState({ status: 'idle', workouts: [], templates: [] });
   const [error, setError] = useState(null);
   const [stravaState, setStravaState] = useState({ status: 'loading', data: null, error: null });
@@ -55,6 +57,10 @@ export default function App() {
 
   useEffect(() => {
     if (!token) return;
+    if (DEMO) {
+      setStravaState({ status: 'done', data: demoStravaData(), error: null });
+      return;
+    }
     let cancelled = false;
 
     fetch('/api/strava')
@@ -102,9 +108,11 @@ export default function App() {
         </div>
         <div className="header-right">
           {status === 'loading' && <span className="badge badge-loading">Syncing…</span>}
-          {status === 'done' && <span className="badge badge-done">Live</span>}
+          {status === 'done' && (
+            <span className="badge badge-done">{DEMO ? 'Demo data' : 'Live'}</span>
+          )}
           {error && <span className="badge badge-error">Error</span>}
-          <button className="logout-btn" onClick={handleLogout}>Logout</button>
+          {!DEMO && <button className="logout-btn" onClick={handleLogout}>Logout</button>}
         </div>
       </header>
 
@@ -193,7 +201,7 @@ export default function App() {
       <footer className="footer">
         Data from Hevy &amp; Strava · Dashboard built with React + Recharts · AI recommendations by Claude
       </footer>
-      <Analytics />
+      {!DEMO && <Analytics />}
     </div>
   );
 }
