@@ -25,7 +25,8 @@ A personal fitness analytics dashboard that pulls your workout history from the 
 - **date-fns** — date math and formatting
 - **Hevy REST API** — workout data source
 - **Strava OAuth** - running data source
-- **Anthropic Claude API** — AI game plan generation (proxied server-side through Vite so the API key never hits the browser)
+- **Anthropic Claude API** — AI game plan generation
+- **Vercel serverless functions** (`api/`) — call Hevy, Strava and Claude server-side so no API key ever reaches the browser
 
 ---
 
@@ -33,10 +34,16 @@ A personal fitness analytics dashboard that pulls your workout history from the 
 
 ```
 fitness-dashboard/
+├── api/                      # Vercel serverless functions (all API keys live here)
+│   ├── auth.js               # Password login, returns a session token
+│   ├── _auth.js              # Token helpers shared by the other functions
+│   ├── hevy.js               # Hevy proxy (adds HEVY_API_KEY server-side)
+│   ├── strava.js             # Strava token refresh + running data
+│   └── game-plan.js          # Claude game plan (SSE stream)
 ├── src/
 │   ├── main.jsx              # React entry point
 │   ├── App.jsx               # Root component, data fetching, layout
-│   ├── api.js                # Hevy API client (pagination, normalisation kg→lbs)
+│   ├── api.js                # Hevy client via /api/hevy (pagination, normalisation kg→lbs)
 │   ├── dataUtils.js          # Data transforms (volume, frequency, neglected muscles)
 │   ├── App.css               # Global styles
 │   └── components/
@@ -46,7 +53,7 @@ fitness-dashboard/
 │       ├── ExerciseChart.jsx      # Per-exercise progress chart
 │       ├── CoreTracker.jsx        # Core training tracker
 │       └── GamePlan.jsx           # AI weekly game plan
-├── vite.config.js            # Vite config + Anthropic SSE proxy middleware
+├── vite.config.js            # Vite config
 ├── package.json
 └── index.html
 ```
@@ -77,20 +84,24 @@ fitness-dashboard/
    npm install
    ```
 
-3. **Create a `.env` file** in the project root with your API keys:
+3. **Create a `.env.local` file** in the project root with your keys (it's gitignored):
 
    ```env
-   VITE_HEVY_API_KEY=your_hevy_api_key_here
+   HEVY_API_KEY=your_hevy_api_key_here
    ANTHROPIC_API_KEY=your_anthropic_api_key_here
+   STRAVA_CLIENT_ID=your_strava_client_id
+   STRAVA_CLIENT_SECRET=your_strava_client_secret
+   STRAVA_REFRESH_TOKEN=your_strava_refresh_token
+   APP_PASSWORD=pick_a_password_for_the_dashboard
    ```
 
-   > **Note:** `VITE_HEVY_API_KEY` is exposed to the browser. `ANTHROPIC_API_KEY` is server-side only — the Vite dev proxy ensures it never reaches the client.
+   > **Note:** Every key is server-side only. The browser talks to the functions in `api/`, which add the keys before calling Hevy, Strava or Claude, so no key is ever sent to the client. When you deploy to Vercel, add the same variables in the project's Environment Variables settings.
 
 4. **Get your Hevy API key**
    - Open the Hevy app → Profile → Settings → API
    - Copy your key and paste it into `.env`
 
-5. **Get your Strava creadentials**
+5. **Get your Strava credentials**
 
 ---
 
@@ -103,6 +114,12 @@ npm run dev
 ```
 
 Then open [http://localhost:5173](http://localhost:5173) in your browser.
+
+`npm run dev` serves the front end only. To run the `api/` functions locally too, use the Vercel CLI instead:
+
+```bash
+npx vercel dev
+```
 
 **Production build:**
 
@@ -120,7 +137,7 @@ npm run preview
 
 ## How the AI Game Plan Works
 
-When you click **Generate Game Plan**, the app sends a summary of your last 90 days of workout data to `/api/game-plan` — a local Vite middleware that proxies the request to the Anthropic API server-side. The response streams back as Server-Sent Events (SSE) and renders in real time. The prompt instructs Claude to account for muscle group volume, recency, and your last three workouts when building a progressive 7-day plan.
+When you click **Generate Game Plan**, the app sends a summary of your last 90 days of workout data to `/api/game-plan` — a serverless function that calls the Anthropic API server-side with your key. The response streams back as Server-Sent Events (SSE) and renders in real time. The prompt instructs Claude to account for muscle group volume, recency, and your last three workouts when building a progressive 7-day plan.
 
 ---
 
