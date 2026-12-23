@@ -11,13 +11,6 @@ export default async function handler(req, res) {
 
   try {
     // Step 1: Refresh the access token
-    console.log('Strava token refresh params:', {
-      client_id: clientId,
-      client_secret: clientSecret.slice(0, 4),
-      refresh_token: refreshToken.slice(0, 4),
-      grant_type: 'refresh_token',
-    });
-
     const tokenRes = await fetch('https://www.strava.com/oauth/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
