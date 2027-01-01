@@ -1,13 +1,21 @@
 import { config } from 'dotenv';
+import { verifyToken } from './_auth.js';
+
 config({ path: '.env.local' });
 
 export default async function handler(req, res) {
+  // Personal data: never let a browser or CDN keep a copy
+  res.setHeader('Cache-Control', 'private, no-store');
+
+  if (!verifyToken(req)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
   const clientId = process.env.STRAVA_CLIENT_ID.replace(/^"|"$/g, '');
   const clientSecret = process.env.STRAVA_CLIENT_SECRET.replace(/^"|"$/g, '');
   const refreshToken = process.env.STRAVA_REFRESH_TOKEN.replace(/^"|"$/g, '');
 
   console.log('STRAVA_CLIENT_ID:', clientId);
-  res.setHeader('Access-Control-Allow-Origin', '*');
 
   try {
     // Step 1: Refresh the access token

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { subDays } from 'date-fns';
-import { fetchAllWorkouts, fetchExerciseTemplates } from './api';
+import { fetchAllWorkouts, fetchExerciseTemplates, fetchStrava, LoginRequiredError } from './api';
 import {
   buildWeeklyFrequency,
   buildMuscleVolume,
@@ -33,6 +33,8 @@ export default function App() {
   function handleLogout() {
     localStorage.removeItem('auth_token');
     setToken(null);
+    setError(null);
+    setStravaState({ status: 'loading', data: null, error: null });
   }
 
   useEffect(() => {
@@ -57,15 +59,18 @@ export default function App() {
     if (!token) return;
     let cancelled = false;
 
-    fetch('/api/strava')
-      .then(res => res.json())
+    fetchStrava()
       .then(json => {
-        if (cancelled) return;
-        if (json.error) throw new Error(json.error);
-        setStravaState({ status: 'done', data: json, error: null });
+        if (!cancelled) setStravaState({ status: 'done', data: json, error: null });
       })
       .catch(err => {
-        if (!cancelled) setStravaState({ status: 'error', data: null, error: err.message });
+        if (cancelled) return;
+        if (err instanceof LoginRequiredError) {
+          // Saved login no longer valid (e.g. the password changed): back to login
+          handleLogout();
+          return;
+        }
+        setStravaState({ status: 'error', data: null, error: err.message });
       });
 
     return () => { cancelled = true; };
