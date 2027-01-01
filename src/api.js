@@ -20,6 +20,21 @@ async function get(path) {
   return res.json();
 }
 
+// Thrown when the dashboard login is missing, wrong or out of date
+export class LoginRequiredError extends Error {}
+
+export async function fetchStrava() {
+  const res = await fetch('/api/strava', {
+    headers: { 'x-auth-token': getToken() },
+  });
+  // /api/strava reports its own upstream failures as 500, so a 401 here
+  // always means the dashboard login itself was rejected.
+  if (res.status === 401) throw new LoginRequiredError('Please log in again');
+  const json = await res.json();
+  if (json.error) throw new Error(json.error);
+  return json;
+}
+
 // Hevy REST API uses snake_case. We normalise everything to camelCase
 // after fetching so the rest of the app doesn't have to care.
 function normaliseWorkout(w) {
